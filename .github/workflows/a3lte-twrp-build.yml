@@ -100,13 +100,20 @@ jobs:
             echo "ОШИБКА: конфиг ядра не найден"; ls "$KERNEL/arch/arm/configs/" | grep -i a3; exit 1
           fi
 
-          mkdir -p vendor/samsung/a3lte
-          if [ -f "$VENDOR/a3-common-vendor.mk" ]; then
-            cp -f "$VENDOR/a3-common-vendor.mk" vendor/samsung/a3lte/a3lte-vendor.mk
-            echo "Успешно скопирован a3-common-vendor.mk -> a3lte-vendor.mk"
-          else
-            echo "ОШИБКА: исходный файл $VENDOR/a3-common-vendor.mk не найден"; exit 1
+          # Диагностика и копирование vendor-файла
+          echo "--- Проверка vendor-файла ---"
+          ls -la "$VENDOR" || true
+          if [ ! -f "$VENDOR/a3-common-vendor.mk" ]; then
+            echo "ОШИБКА: файл $VENDOR/a3-common-vendor.mk не найден."
+            echo "Содержимое $VENDOR:"
+            ls -la "$VENDOR"
+            echo "Поиск a3-common-vendor.mk в vendor/samsung:"
+            find vendor/samsung -name "a3-common-vendor.mk" -type f 2>/dev/null || true
+            exit 1
           fi
+          mkdir -p vendor/samsung/a3lte
+          cp -f "$VENDOR/a3-common-vendor.mk" vendor/samsung/a3lte/a3lte-vendor.mk
+          echo "Успешно скопирован a3-common-vendor.mk -> a3lte-vendor.mk"
 
           while IFS= read -r line || [ -n "$line" ]; do
             line="${line%%#*}"
