@@ -151,11 +151,12 @@ jobs:
       - name: Проверить конфигурацию lunch (без компиляции)
         working-directory: twrp-src
         run: |
-          set -euo pipefail
+          set -eo pipefail
           export ALLOW_MISSING_DEPENDENCIES=true
           export WITH_TWRP=true
           export RECOVERY_VARIANT=twrp
           export LC_ALL=C
+          export TOP="$PWD"
           source build/envsetup.sh
           lunch twrp_a3lte-eng
           echo "Цель twrp_a3lte-eng найдена. Компиляция не запускалась."
@@ -164,11 +165,12 @@ jobs:
         if: ${{ inputs.build_recovery }}
         working-directory: twrp-src
         run: |
-          set -euo pipefail
+          set -eo pipefail
           export ALLOW_MISSING_DEPENDENCIES=true
           export WITH_TWRP=true
           export RECOVERY_VARIANT=twrp
           export LC_ALL=C
+          export TOP="$PWD"
           source build/envsetup.sh
           lunch twrp_a3lte-eng
           mka -j2 recoveryimage
