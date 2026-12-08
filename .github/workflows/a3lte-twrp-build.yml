@@ -98,9 +98,11 @@ jobs:
             echo "ОШИБКА: конфиг ядра не найден"; ls "$KERNEL/arch/arm/configs/" | grep -i a3; exit 1
           fi
 
-          # Симлинк vendor
-          if [ ! -e vendor/samsung/a3lte ]; then
-            ln -s a3-common vendor/samsung/a3lte
+          # Исправление отсутствующего vendor-файла
+          mkdir -p vendor/samsung/a3lte
+          if [ ! -f vendor/samsung/a3lte/a3lte-vendor.mk ]; then
+            ln -sf ../a3-common/a3-common-vendor.mk vendor/samsung/a3lte/a3lte-vendor.mk
+            echo "Создана ссылка a3lte-vendor.mk -> a3-common-vendor.mk"
           fi
 
           # Копирование recovery blobs
