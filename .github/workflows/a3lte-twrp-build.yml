@@ -68,7 +68,8 @@ jobs:
 
       - name: Скачать исходники
         working-directory: twrp-src
-        run: repo sync -c --force-sync --no-clone-bundle -j2
+        run: |
+          timeout 45m repo sync -c --force-sync --no-clone-bundle -j2 || (echo "Повторная попытка..." && sleep 10 && timeout 45m repo sync -c --force-sync --no-clone-bundle -j2)
 
       - name: Проверить деревья и подготовить конфигурацию
         working-directory: twrp-src
@@ -84,16 +85,18 @@ jobs:
             if [ ! -f "$f" ]; then echo "ОШИБКА: отсутствует $f"; exit 1; fi
           done
 
-          # Fallback для defconfig
-          if [ -f "$KERNEL/arch/arm/configs/msm8916_sec_recovery_defconfig" ]; then
-            echo "Используется msm8916_sec_recovery_defconfig"
+          # Определение defconfig ядра
+          if [ -f "$KERNEL/arch/arm/configs/msm8916_sec_a3_eur_defconfig" ]; then
+            echo "Найден msm8916_sec_a3_eur_defconfig"
+          elif [ -f "$KERNEL/arch/arm/configs/msm8916_sec_defconfig" ]; then
+            echo "Найден msm8916_sec_defconfig"
           elif [ -f "$KERNEL/arch/arm/configs/lineageos_a3_defconfig" ]; then
-            echo "ВНИМАНИЕ: msm8916_sec_recovery_defconfig не найден, используется lineageos_a3_defconfig"
+            echo "Найден lineageos_a3_defconfig"
           else
-            echo "ОШИБКА: ни один defconfig не найден"; exit 1
+            echo "ОШИБКА: конфиг ядра не найден"; ls "$KERNEL/arch/arm/configs/" | grep -i a3; exit 1
           fi
 
-          # Симлинк vendor (если device tree ожидает a3lte)
+          # Симлинк vendor
           if [ ! -e vendor/samsung/a3lte ]; then
             ln -s a3-common vendor/samsung/a3lte
           fi
