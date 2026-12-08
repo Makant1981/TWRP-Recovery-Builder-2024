@@ -100,15 +100,14 @@ jobs:
             echo "ОШИБКА: конфиг ядра не найден"; ls "$KERNEL/arch/arm/configs/" | grep -i a3; exit 1
           fi
 
-          # Диагностика и копирование vendor-файла
-          echo "--- Проверка vendor-файла ---"
-          ls -la "$VENDOR" || true
+          # Автоматическое исправление вложенной папки a3-common
+          if [ -d "$VENDOR/a3-common" ]; then
+            echo "Обнаружена вложенная папка a3-common, используем её."
+            VENDOR="$VENDOR/a3-common"
+          fi
+
           if [ ! -f "$VENDOR/a3-common-vendor.mk" ]; then
             echo "ОШИБКА: файл $VENDOR/a3-common-vendor.mk не найден."
-            echo "Содержимое $VENDOR:"
-            ls -la "$VENDOR"
-            echo "Поиск a3-common-vendor.mk в vendor/samsung:"
-            find vendor/samsung -name "a3-common-vendor.mk" -type f 2>/dev/null || true
             exit 1
           fi
           mkdir -p vendor/samsung/a3lte
