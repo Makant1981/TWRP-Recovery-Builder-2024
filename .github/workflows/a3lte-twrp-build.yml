@@ -50,7 +50,7 @@ jobs:
           cd "$GITHUB_WORKSPACE/twrp-src"
           git config --global user.name "GitHub Actions"
           git config --global user.email "actions@users.noreply.github.com"
-          repo init --depth=1 -u https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp.git -b twrp-12.1
+          repo init -u https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp.git -b twrp-12.1
 
       - name: Подключить деревья (local_manifest)
         working-directory: twrp-src
@@ -59,7 +59,6 @@ jobs:
           cat > .repo/local_manifests/a3lte.xml <<'XML'
           <?xml version="1.0" encoding="UTF-8"?>
           <manifest>
-            <remote name="github" fetch="https://github.com/" />
             <project path="device/samsung/a3lte" name="vlw/android_device_samsung_a3lte" remote="github" revision="lineage-19.1" />
             <project path="device/samsung/msm8916-common" name="Gabboxl/android_device_samsung_msm8916-common" remote="github" revision="lineage-19.1" />
             <project path="kernel/samsung/msm8916" name="vlw/android_kernel_samsung_msm8916" remote="github" revision="lineage-19.1" />
