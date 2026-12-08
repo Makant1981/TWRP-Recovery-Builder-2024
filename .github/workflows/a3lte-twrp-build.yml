@@ -100,24 +100,11 @@ jobs:
             echo "ОШИБКА: конфиг ядра не найден"; ls "$KERNEL/arch/arm/configs/" | grep -i a3; exit 1
           fi
 
-          echo "--- Исходный BoardConfig.mk (строка 75) ---"
-          sed -n '70,80p' "$DEVICE/BoardConfig.mk" || true
-
-          echo "--- Принудительное исправление флагов recovery ---"
-          # Удаляем любые запреты на сборку recovery
-          sed -i '/TARGET_NO_RECOVERY/d' "$DEVICE/BoardConfig.mk"
-          sed -i '/BOARD_USES_RECOVERY_AS_BOOT/d' "$DEVICE/BoardConfig.mk"
-
-          # ГЛАВНОЕ ИСПРАВЛЕНИЕ: Отключаем жесткую ошибку (protection) в 73 строке
-          sed -i '73s/^/#/' "$DEVICE/BoardConfig.mk" || true
-          sed -i 's/\$(error.*a3lte.*/\# &/' "$DEVICE/BoardConfig.mk" || true
-
-          # Явно разрешаем сборку recovery
-          echo "TARGET_NO_RECOVERY := false" >> "$DEVICE/BoardConfig.mk"
-          echo "BOARD_USES_RECOVERY_AS_BOOT := false" >> "$DEVICE/BoardConfig.mk"
-
-          echo "--- BoardConfig.mk после исправления ---"
-          tail -n 20 "$DEVICE/BoardConfig.mk"
+          # Безопасное добавление override в конец файла (без удаления строк)
+          echo "--- Принудительное включение сборки recovery ---"
+          echo "override TARGET_NO_RECOVERY := false" >> "$DEVICE/BoardConfig.mk"
+          echo "override BOARD_USES_RECOVERY_AS_BOOT := false" >> "$DEVICE/BoardConfig.mk"
+          echo "override TARGET_RECOVERY_PIXEL_FORMAT := \"RGBX_8888\"" >> "$DEVICE/BoardConfig.mk"
 
           # Исправление вложенной папки vendor
           if [ -d "$VENDOR/a3-common" ]; then
