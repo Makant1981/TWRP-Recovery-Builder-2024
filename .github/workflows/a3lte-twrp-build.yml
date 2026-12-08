@@ -61,7 +61,7 @@ jobs:
           <manifest>
             <project path="device/samsung/a3lte" name="vlw/android_device_samsung_a3lte" remote="github" revision="lineage-19.1" />
             <project path="device/samsung/msm8916-common" name="Gabboxl/android_device_samsung_msm8916-common" remote="github" revision="lineage-19.1" />
-            <project path="kernel/samsung/msm8916" name="vlw/android_kernel_samsung_msm8916" remote="github" revision="lineage-19.1" />
+            <project path="kernel/samsung/msm8916" name="retiredtab/android_kernel_samsung_msm8916" remote="github" revision="lineage-19.1" />
             <project path="vendor/samsung/a3-common" name="Gabboxl/proprietary_vendor_samsung" remote="github" revision="lineage-19.1" />
           </manifest>
           XML
