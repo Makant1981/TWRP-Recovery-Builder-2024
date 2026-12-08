@@ -12,6 +12,9 @@ on:
 permissions:
   contents: read
 
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+
 jobs:
   build:
     runs-on: ubuntu-22.04
@@ -32,7 +35,7 @@ jobs:
           git lfs install
 
       - name: Установить Java 11
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '11'
@@ -87,7 +90,6 @@ jobs:
             if [ ! -f "$f" ]; then echo "ОШИБКА: отсутствует $f"; exit 1; fi
           done
 
-          # Определение defconfig ядра
           if [ -f "$KERNEL/arch/arm/configs/msm8916_sec_a3_eur_defconfig" ]; then
             echo "Найден msm8916_sec_a3_eur_defconfig"
           elif [ -f "$KERNEL/arch/arm/configs/msm8916_sec_defconfig" ]; then
@@ -98,14 +100,14 @@ jobs:
             echo "ОШИБКА: конфиг ядра не найден"; ls "$KERNEL/arch/arm/configs/" | grep -i a3; exit 1
           fi
 
-          # Исправление отсутствующего vendor-файла
           mkdir -p vendor/samsung/a3lte
-          if [ ! -f vendor/samsung/a3lte/a3lte-vendor.mk ]; then
-            ln -sf ../a3-common/a3-common-vendor.mk vendor/samsung/a3lte/a3lte-vendor.mk
-            echo "Создана ссылка a3lte-vendor.mk -> a3-common-vendor.mk"
+          if [ -f "$VENDOR/a3-common-vendor.mk" ]; then
+            cp -f "$VENDOR/a3-common-vendor.mk" vendor/samsung/a3lte/a3lte-vendor.mk
+            echo "Успешно скопирован a3-common-vendor.mk -> a3lte-vendor.mk"
+          else
+            echo "ОШИБКА: исходный файл $VENDOR/a3-common-vendor.mk не найден"; exit 1
           fi
 
-          # Копирование recovery blobs
           while IFS= read -r line || [ -n "$line" ]; do
             line="${line%%#*}"
             line="$(printf '%s' "$line" | xargs)"
@@ -124,7 +126,6 @@ jobs:
             cp -f "$src_path" "$dst_path"
           done < "$DEVICE/proprietary-files-twrp.txt"
 
-          # Создание продукта TWRP
           cat > "$DEVICE/twrp_a3lte.mk" <<'MK'
           $(call inherit-product, $(SRC_TARGET_DIR)/product/aosp_base.mk)
           $(call inherit-product, vendor/twrp/config/common.mk)
@@ -147,7 +148,6 @@ jobs:
             echo "COMMON_LUNCH_CHOICES += twrp_a3lte-eng" >> "$DEVICE/AndroidProducts.mk"
           fi
 
-          # Безопасная модификация BoardConfig.mk
           sed -i 's/^override TARGET_NO_RECOVERY := true$/override TARGET_NO_RECOVERY := false/' "$DEVICE/BoardConfig.mk"
 
           echo "Подготовка завершена."
@@ -196,7 +196,7 @@ jobs:
 
       - name: Сохранить артефакты
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: twrp-a3lte-recovery
           path: |
