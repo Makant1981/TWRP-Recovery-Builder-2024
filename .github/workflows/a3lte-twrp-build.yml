@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       build_recovery:
-        description: 'Запустить компиляцию recovery.img'
+        description: 'Запустить компиляцию recovery.img (если выключено - только проверка)'
         required: true
         type: boolean
         default: false
@@ -86,7 +86,7 @@ jobs:
           VENDOR="vendor/samsung/a3-common"
 
           echo "Проверка ключевых файлов..."
-          for f in "$DEVICE/BoardConfig.mk" "$DEVICE/device.mk" "$DEVICE/twrp.mk" "$COMMON/BoardConfigCommon.mk" "$KERNEL/Makefile"; do
+          for f in "$DEVICE/BoardConfig.mk" "$DEVICE/device.mk" "$COMMON/BoardConfigCommon.mk" "$KERNEL/Makefile"; do
             if [ ! -f "$f" ]; then echo "ОШИБКА: отсутствует $f"; exit 1; fi
           done
 
@@ -94,66 +94,45 @@ jobs:
             echo "Найден msm8916_sec_a3_eur_defconfig"
           elif [ -f "$KERNEL/arch/arm/configs/msm8916_sec_defconfig" ]; then
             echo "Найден msm8916_sec_defconfig"
-          elif [ -f "$KERNEL/arch/arm/configs/lineageos_a3_defconfig" ]; then
-            echo "Найден lineageos_a3_defconfig"
           else
             echo "ОШИБКА: конфиг ядра не найден"; ls "$KERNEL/arch/arm/configs/" | grep -i a3; exit 1
           fi
 
-          echo "--- Принудительная замена флагов recovery в BoardConfig.mk ---"
-          sed -i 's/^TARGET_NO_RECOVERY := true/TARGET_NO_RECOVERY := false/' "$DEVICE/BoardConfig.mk"
-          sed -i 's/^BOARD_USES_RECOVERY_AS_BOOT := true/BOARD_USES_RECOVERY_AS_BOOT := false/' "$DEVICE/BoardConfig.mk"
+          echo "--- ПРИНУДИТЕЛЬНОЕ РАЗРЕШЕНИЕ СБОРКИ RECOVERY ---"
+          # 1. Заменяем любые существующие запреты на false
+          sed -i 's/TARGET_NO_RECOVERY\s*:=\s*true/TARGET_NO_RECOVERY := false/g' "$DEVICE/BoardConfig.mk"
+          sed -i 's/BOARD_USES_RECOVERY_AS_BOOT\s*:=\s*true/BOARD_USES_RECOVERY_AS_BOOT := false/g' "$DEVICE/BoardConfig.mk"
           
-          # Добавляем недостающие флаги в конец файла (если их нет)
-          echo "TARGET_NO_RECOVERY := false" >> "$DEVICE/BoardConfig.mk"
-          echo "BOARD_USES_RECOVERY_AS_BOOT := false" >> "$DEVICE/BoardConfig.mk"
-          echo "BOARD_USES_GENERIC_KERNEL_IMAGE := true" >> "$DEVICE/BoardConfig.mk"
-          echo "BOARD_EXCLUDE_KERNEL_FROM_RECOVERY_IMAGE := true" >> "$DEVICE/BoardConfig.mk"
+          # 2. Добавляем жесткий override в самый конец файла
+          echo "override TARGET_NO_RECOVERY := false" >> "$DEVICE/BoardConfig.mk"
+          echo "override BOARD_USES_RECOVERY_AS_BOOT := false" >> "$DEVICE/BoardConfig.mk"
+          
+          echo "--- Итоговые значения в BoardConfig.mk ---"
+          grep -E "TARGET_NO_RECOVERY|BOARD_USES_RECOVERY_AS_BOOT" "$DEVICE/BoardConfig.mk" || true
 
-          echo "--- Проверка итоговых значений ---"
-          grep -E "TARGET_NO_RECOVERY|BOARD_USES_RECOVERY_AS_BOOT|BOARD_USES_GENERIC_KERNEL_IMAGE" "$DEVICE/BoardConfig.mk" || true
-
-          if [ -d "$VENDOR/a3-common" ]; then
-            VENDOR="$VENDOR/a3-common"
-          fi
-
-          if [ ! -f "$VENDOR/a3-common-vendor.mk" ]; then
-            echo "ОШИБКА: файл $VENDOR/a3-common-vendor.mk не найден."; exit 1
-          fi
+          if [ -d "$VENDOR/a3-common" ]; then VENDOR="$VENDOR/a3-common"; fi
+          if [ ! -f "$VENDOR/a3-common-vendor.mk" ]; then echo "ОШИБКА: $VENDOR/a3-common-vendor.mk не найден"; exit 1; fi
           mkdir -p vendor/samsung/a3lte
           cp -f "$VENDOR/a3-common-vendor.mk" vendor/samsung/a3lte/a3lte-vendor.mk
-          echo "Успешно скопирован a3-common-vendor.mk -> a3lte-vendor.mk"
+          echo "Скопирован a3-common-vendor.mk -> a3lte-vendor.mk"
 
           while IFS= read -r line || [ -n "$line" ]; do
-            line="${line%%#*}"
-            line="$(printf '%s' "$line" | xargs)"
-            [ -z "$line" ] && continue
-            src="${line%%:*}"
-            dst="${line#*:}"
-            [ "$src" = "$dst" ] && dst="$src"
-            src_rel="${src#vendor/}"
-            src_path="$VENDOR/proprietary/$src_rel"
-            dst_path="$DEVICE/twrp/$dst"
-            if [ ! -f "$src_path" ]; then
-              echo "ВНИМАНИЕ: recovery blob не найден: $src_path (пропуск)"
-              continue
-            fi
-            mkdir -p "$(dirname "$dst_path")"
-            cp -f "$src_path" "$dst_path"
+            line="${line%%#*}"; line="$(printf '%s' "$line" | xargs)"; [ -z "$line" ] && continue
+            src="${line%%:*}"; dst="${line#*:}"; [ "$src" = "$dst" ] && dst="$src"
+            src_path="$VENDOR/proprietary/${src#vendor/}"; dst_path="$DEVICE/twrp/$dst"
+            if [ -f "$src_path" ]; then mkdir -p "$(dirname "$dst_path")"; cp -f "$src_path" "$dst_path"; else echo "Пропуск: $src_path"; fi
           done < "$DEVICE/proprietary-files-twrp.txt"
 
           cat > "$DEVICE/twrp_a3lte.mk" <<'MK'
           $(call inherit-product, $(SRC_TARGET_DIR)/product/aosp_base.mk)
           $(call inherit-product, vendor/twrp/config/common.mk)
           $(call inherit-product, device/samsung/a3lte/device.mk)
-
           PRODUCT_NAME := twrp_a3lte
           PRODUCT_DEVICE := a3lte
           PRODUCT_MODEL := SM-A300F
           PRODUCT_BRAND := samsung
           PRODUCT_MANUFACTURER := samsung
           PRODUCT_BUILD_RECOVERY_IMAGE := true
-
           TW_DEVICE_VERSION := 1.0
           TW_THEME := portrait_hdpi
           TW_INCLUDE_CRYPTO := true
@@ -164,31 +143,21 @@ jobs:
             echo "COMMON_LUNCH_CHOICES += twrp_a3lte-eng" >> "$DEVICE/AndroidProducts.mk"
           fi
 
-          echo "Подготовка завершена."
-
       - name: Проверить конфигурацию lunch (без компиляции)
         working-directory: twrp-src
         run: |
           set -eo pipefail
-          export ALLOW_MISSING_DEPENDENCIES=true
-          export WITH_TWRP=true
-          export RECOVERY_VARIANT=twrp
-          export LC_ALL=C
-          export TOP="$PWD"
+          export ALLOW_MISSING_DEPENDENCIES=true WITH_TWRP=true RECOVERY_VARIANT=twrp LC_ALL=C TOP="$PWD"
           source build/envsetup.sh
           lunch twrp_a3lte-eng
-          echo "Цель twrp_a3lte-eng найдена. Компиляция не запускалась."
+          echo "Цель twrp_a3lte-eng найдена."
 
       - name: Собрать recovery.img
         if: ${{ inputs.build_recovery }}
         working-directory: twrp-src
         run: |
           set -eo pipefail
-          export ALLOW_MISSING_DEPENDENCIES=true
-          export WITH_TWRP=true
-          export RECOVERY_VARIANT=twrp
-          export LC_ALL=C
-          export TOP="$PWD"
+          export ALLOW_MISSING_DEPENDENCIES=true WITH_TWRP=true RECOVERY_VARIANT=twrp LC_ALL=C TOP="$PWD"
           source build/envsetup.sh
           lunch twrp_a3lte-eng
           mka -j2 recoveryimage
@@ -197,10 +166,7 @@ jobs:
           test -s "$IMG"
           SIZE="$(stat -c '%s' "$IMG")"
           echo "Размер recovery.img: ${SIZE} байт"
-          if [ "$SIZE" -gt 15728640 ]; then
-            echo "ОШИБКА: образ больше раздела Recovery (15728640 байт)."
-            exit 1
-          fi
+          if [ "$SIZE" -gt 15728640 ]; then echo "ОШИБКА: образ больше 15 МБ"; exit 1; fi
 
           mkdir -p "$GITHUB_WORKSPACE/output"
           cp "$IMG" "$GITHUB_WORKSPACE/output/recovery.img"
