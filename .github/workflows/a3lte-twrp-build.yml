@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       build_recovery:
-        description: 'Запустить компиляцию recovery.img (если выключено - только проверка)'
+        description: 'Запустить компиляцию recovery.img'
         required: true
         type: boolean
         default: false
@@ -100,13 +100,19 @@ jobs:
             echo "ОШИБКА: конфиг ядра не найден"; ls "$KERNEL/arch/arm/configs/" | grep -i a3; exit 1
           fi
 
-          # Безопасное добавление override в конец файла (без удаления строк)
-          echo "--- Принудительное включение сборки recovery ---"
-          echo "override TARGET_NO_RECOVERY := false" >> "$DEVICE/BoardConfig.mk"
-          echo "override BOARD_USES_RECOVERY_AS_BOOT := false" >> "$DEVICE/BoardConfig.mk"
-          echo "override TARGET_RECOVERY_PIXEL_FORMAT := \"RGBX_8888\"" >> "$DEVICE/BoardConfig.mk"
+          echo "--- Принудительная замена флагов recovery в BoardConfig.mk ---"
+          sed -i 's/^TARGET_NO_RECOVERY := true/TARGET_NO_RECOVERY := false/' "$DEVICE/BoardConfig.mk"
+          sed -i 's/^BOARD_USES_RECOVERY_AS_BOOT := true/BOARD_USES_RECOVERY_AS_BOOT := false/' "$DEVICE/BoardConfig.mk"
+          
+          # Добавляем недостающие флаги в конец файла (если их нет)
+          echo "TARGET_NO_RECOVERY := false" >> "$DEVICE/BoardConfig.mk"
+          echo "BOARD_USES_RECOVERY_AS_BOOT := false" >> "$DEVICE/BoardConfig.mk"
+          echo "BOARD_USES_GENERIC_KERNEL_IMAGE := true" >> "$DEVICE/BoardConfig.mk"
+          echo "BOARD_EXCLUDE_KERNEL_FROM_RECOVERY_IMAGE := true" >> "$DEVICE/BoardConfig.mk"
 
-          # Исправление вложенной папки vendor
+          echo "--- Проверка итоговых значений ---"
+          grep -E "TARGET_NO_RECOVERY|BOARD_USES_RECOVERY_AS_BOOT|BOARD_USES_GENERIC_KERNEL_IMAGE" "$DEVICE/BoardConfig.mk" || true
+
           if [ -d "$VENDOR/a3-common" ]; then
             VENDOR="$VENDOR/a3-common"
           fi
