@@ -165,8 +165,10 @@ jobs:
           export ALLOW_MISSING_DEPENDENCIES=true WITH_TWRP=true RECOVERY_VARIANT=twrp LC_ALL=C TOP="$PWD"
           source build/envsetup.sh
           lunch twrp_a3lte-eng
-          
-          # Ограничиваем до 1 потока, чтобы избежать переполнения памяти (OOM)
+
+          echo "--- ОЧИСТКА КЭША SOONG ПЕРЕД СБОРКОЙ ---"
+          rm -rf out/soong/soong.variables out/soong/.bootstrap 2>/dev/null || true
+
           mka -j1 recoveryimage
 
           IMG="out/target/product/a3lte/recovery.img"
