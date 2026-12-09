@@ -113,6 +113,12 @@ jobs:
           perl -0777 -pi -e 's/ifeq \(\$\(PRODUCT_BUILD_RECOVERY_IMAGE\),true\).*?\nendif\n?//s' "$DEVICE/BoardConfig.mk"
           echo "TARGET_NO_RECOVERY := false" >> "$DEVICE/BoardConfig.mk"
 
+          echo "--- ПАТЧ SOONG ESCAPE CONFIG ---"
+          if [ -f "vendor/twrp/config/BoardConfigSoong.mk" ]; then
+            sed -i 's|$$(subst ",\\",$$($1))|$($1)|g' vendor/twrp/config/BoardConfigSoong.mk || true
+            echo "Патч Soong escape успешно применен."
+          fi
+
           echo "--- СОЗДАНИЕ ОТСУТСТВУЮЩЕГО BoardConfigVendor.mk ---"
           if [ -d "$VENDOR/a3-common" ]; then VENDOR="$VENDOR/a3-common"; fi
           if [ ! -f "$VENDOR/a3-common-vendor.mk" ]; then echo "ОШИБКА: $VENDOR/a3-common-vendor.mk не найден"; exit 1; fi
@@ -167,7 +173,7 @@ jobs:
           lunch twrp_a3lte-eng
 
           echo "--- ОЧИСТКА КЭША SOONG ПЕРЕД СБОРКОЙ ---"
-          rm -rf out/soong/soong.variables out/soong/.bootstrap 2>/dev/null || true
+          rm -rf out/soong/soong.variables out/soong/.bootstrap out/target/product/a3lte 2>/dev/null || true
 
           mka -j1 recoveryimage
 
