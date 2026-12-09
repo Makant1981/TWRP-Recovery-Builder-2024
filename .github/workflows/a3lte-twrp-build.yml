@@ -99,23 +99,17 @@ jobs:
           fi
 
           echo "--- УДАЛЕНИЕ БЛОКИРУЮЩЕГО БЛОКА ИЗ BoardConfig.mk ---"
-          # Удаляем строку с override TARGET_NO_RECOVERY := true
           perl -pi -e 's/^override TARGET_NO_RECOVERY := true\n?//' "$DEVICE/BoardConfig.mk"
-          
-          # Удаляем весь блок ifeq ... $(error ...) ... endif
           perl -0777 -pi -e 's/ifeq \(\$\(PRODUCT_BUILD_RECOVERY_IMAGE\),true\).*?\nendif\n?//s' "$DEVICE/BoardConfig.mk"
-
-          # Добавляем принудительный false в конец файла
           echo "TARGET_NO_RECOVERY := false" >> "$DEVICE/BoardConfig.mk"
 
-          echo "--- Проверка итоговых значений ---"
-          grep -n "TARGET_NO_RECOVERY\|must not build" "$DEVICE/BoardConfig.mk" || true
-
+          echo "--- СОЗДАНИЕ ОТСУТСТВУЮЩЕГО BoardConfigVendor.mk ---"
           if [ -d "$VENDOR/a3-common" ]; then VENDOR="$VENDOR/a3-common"; fi
           if [ ! -f "$VENDOR/a3-common-vendor.mk" ]; then echo "ОШИБКА: $VENDOR/a3-common-vendor.mk не найден"; exit 1; fi
           mkdir -p vendor/samsung/a3lte
           cp -f "$VENDOR/a3-common-vendor.mk" vendor/samsung/a3lte/a3lte-vendor.mk
-          echo "Скопирован a3-common-vendor.mk -> a3lte-vendor.mk"
+          touch vendor/samsung/a3lte/BoardConfigVendor.mk
+          echo "Создан пустой BoardConfigVendor.mk"
 
           while IFS= read -r line || [ -n "$line" ]; do
             line="${line%%#*}"; line="$(printf '%s' "$line" | xargs)"; [ -z "$line" ] && continue
