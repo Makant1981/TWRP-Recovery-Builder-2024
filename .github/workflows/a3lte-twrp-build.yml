@@ -24,6 +24,16 @@ jobs:
       - name: Освободить место на диске
         uses: rokibhasansagar/slimhub_actions@main
 
+      - name: Увеличить файл подкачки (Swap)
+        run: |
+          sudo swapoff -a || true
+          sudo rm -f /swapfile || true
+          sudo fallocate -l 16G /swapfile || sudo dd if=/dev/zero of=/swapfile bs=1M count=16384
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+          echo "Swap успешно увеличен до 16 ГБ."
+
       - name: Установить зависимости
         run: |
           sudo apt-get update
@@ -155,7 +165,9 @@ jobs:
           export ALLOW_MISSING_DEPENDENCIES=true WITH_TWRP=true RECOVERY_VARIANT=twrp LC_ALL=C TOP="$PWD"
           source build/envsetup.sh
           lunch twrp_a3lte-eng
-          mka -j2 recoveryimage
+          
+          # Ограничиваем до 1 потока, чтобы избежать переполнения памяти (OOM)
+          mka -j1 recoveryimage
 
           IMG="out/target/product/a3lte/recovery.img"
           test -s "$IMG"
