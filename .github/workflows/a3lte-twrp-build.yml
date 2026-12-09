@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       build_recovery:
-        description: 'Запустить компиляцию recovery.img (если выключено - только проверка)'
+        description: 'Запустить компиляцию recovery.img'
         required: true
         type: boolean
         default: false
@@ -95,25 +95,18 @@ jobs:
           elif [ -f "$KERNEL/arch/arm/configs/msm8916_sec_defconfig" ]; then
             echo "Найден msm8916_sec_defconfig"
           else
-            echo "ОШИБКА: конфиг ядра не найден"; ls "$KERNEL/arch/arm/configs/" | grep -i a3; exit 1
+            echo "ОШИБКА: конфиг ядра не найден"; exit 1
           fi
 
-          echo "--- ПРИНУДИТЕЛЬНОЕ ИСПРАВЛЕНИЕ ВСЕХ BoardConfig*.mk (perl) ---"
-          # Ищем все BoardConfig в device/samsung и жестко правим
-          find device/samsung -name "BoardConfig*.mk" -type f | while read -r cfg; do
-            echo "Обработка: $cfg"
-            # Удаляем любые определения TARGET_NO_RECOVERY и принудительно ставим false
-            perl -pi -e 's/^\s*TARGET_NO_RECOVERY\s*:=.*$/TARGET_NO_RECOVERY := false/g' "$cfg"
-            # Удаляем BOARD_USES_RECOVERY_AS_BOOT (для не-A/B устройств recovery - отдельный раздел)
-            perl -pi -e 's/^\s*BOARD_USES_RECOVERY_AS_BOOT\s*:=.*$/BOARD_USES_RECOVERY_AS_BOOT := false/g' "$cfg"
-            
-            # Добавляем override в конец для страховки
-            echo "override TARGET_NO_RECOVERY := false" >> "$cfg"
-            echo "override BOARD_USES_RECOVERY_AS_BOOT := false" >> "$cfg"
+          echo "--- БЛОКИРОВКА A/B RECOVERY И ВКЛЮЧЕНИЕ ОТДЕЛЬНОГО RECOVERY ---"
+          # Патчим все BoardConfig файлы устройства и общего дерева
+          for cfg in "$DEVICE/BoardConfig.mk" "$COMMON/BoardConfigCommon.mk"; do
+            if [ -f "$cfg" ]; then
+              # Убираем любые A/B настройки recovery
+              sed -i 's/.*BOARD_USES_RECOVERY_AS_BOOT.*/BOARD_USES_RECOVERY_AS_BOOT := false/g' "$cfg"
+              sed -i 's/.*TARGET_NO_RECOVERY.*/TARGET_NO_RECOVERY := false/g' "$cfg"
+            fi
           done
-
-          echo "--- Итоговые значения TARGET_NO_RECOVERY ---"
-          grep -r "TARGET_NO_RECOVERY" device/samsung || true
 
           if [ -d "$VENDOR/a3-common" ]; then VENDOR="$VENDOR/a3-common"; fi
           if [ ! -f "$VENDOR/a3-common-vendor.mk" ]; then echo "ОШИБКА: $VENDOR/a3-common-vendor.mk не найден"; exit 1; fi
