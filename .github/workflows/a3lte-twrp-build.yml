@@ -98,17 +98,18 @@ jobs:
             echo "ОШИБКА: конфиг ядра не найден"; ls "$KERNEL/arch/arm/configs/" | grep -i a3; exit 1
           fi
 
-          echo "--- ПРИНУДИТЕЛЬНОЕ РАЗРЕШЕНИЕ СБОРКИ RECOVERY ---"
-          # 1. Заменяем любые существующие запреты на false
-          sed -i 's/TARGET_NO_RECOVERY\s*:=\s*true/TARGET_NO_RECOVERY := false/g' "$DEVICE/BoardConfig.mk"
-          sed -i 's/BOARD_USES_RECOVERY_AS_BOOT\s*:=\s*true/BOARD_USES_RECOVERY_AS_BOOT := false/g' "$DEVICE/BoardConfig.mk"
-          
-          # 2. Добавляем жесткий override в самый конец файла
-          echo "override TARGET_NO_RECOVERY := false" >> "$DEVICE/BoardConfig.mk"
-          echo "override BOARD_USES_RECOVERY_AS_BOOT := false" >> "$DEVICE/BoardConfig.mk"
-          
-          echo "--- Итоговые значения в BoardConfig.mk ---"
-          grep -E "TARGET_NO_RECOVERY|BOARD_USES_RECOVERY_AS_BOOT" "$DEVICE/BoardConfig.mk" || true
+          echo "--- ПОИСК И ИСПРАВЛЕНИЕ ВСЕХ BoardConfig*.mk ---"
+          # Ищем все BoardConfig в device/samsung и принудительно правим TARGET_NO_RECOVERY
+          find device/samsung -name "BoardConfig*.mk" -type f | while read -r cfg; do
+            echo "Обработка: $cfg"
+            sed -i 's/.*TARGET_NO_RECOVERY.*/TARGET_NO_RECOVERY := false/g' "$cfg"
+            sed -i 's/.*BOARD_USES_RECOVERY_AS_BOOT.*/BOARD_USES_RECOVERY_AS_BOOT := false/g' "$cfg"
+            echo "override TARGET_NO_RECOVERY := false" >> "$cfg"
+            echo "override BOARD_USES_RECOVERY_AS_BOOT := false" >> "$cfg"
+          done
+
+          echo "--- Итоговые значения TARGET_NO_RECOVERY ---"
+          grep -r "TARGET_NO_RECOVERY" device/samsung || true
 
           if [ -d "$VENDOR/a3-common" ]; then VENDOR="$VENDOR/a3-common"; fi
           if [ ! -f "$VENDOR/a3-common-vendor.mk" ]; then echo "ОШИБКА: $VENDOR/a3-common-vendor.mk не найден"; exit 1; fi
