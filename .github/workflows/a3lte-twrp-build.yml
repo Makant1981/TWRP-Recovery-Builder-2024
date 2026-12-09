@@ -98,12 +98,16 @@ jobs:
             echo "ОШИБКА: конфиг ядра не найден"; ls "$KERNEL/arch/arm/configs/" | grep -i a3; exit 1
           fi
 
-          echo "--- ПОИСК И ИСПРАВЛЕНИЕ ВСЕХ BoardConfig*.mk ---"
-          # Ищем все BoardConfig в device/samsung и принудительно правим TARGET_NO_RECOVERY
+          echo "--- ПРИНУДИТЕЛЬНОЕ ИСПРАВЛЕНИЕ ВСЕХ BoardConfig*.mk (perl) ---"
+          # Ищем все BoardConfig в device/samsung и жестко правим
           find device/samsung -name "BoardConfig*.mk" -type f | while read -r cfg; do
             echo "Обработка: $cfg"
-            sed -i 's/.*TARGET_NO_RECOVERY.*/TARGET_NO_RECOVERY := false/g' "$cfg"
-            sed -i 's/.*BOARD_USES_RECOVERY_AS_BOOT.*/BOARD_USES_RECOVERY_AS_BOOT := false/g' "$cfg"
+            # Удаляем любые определения TARGET_NO_RECOVERY и принудительно ставим false
+            perl -pi -e 's/^\s*TARGET_NO_RECOVERY\s*:=.*$/TARGET_NO_RECOVERY := false/g' "$cfg"
+            # Удаляем BOARD_USES_RECOVERY_AS_BOOT (для не-A/B устройств recovery - отдельный раздел)
+            perl -pi -e 's/^\s*BOARD_USES_RECOVERY_AS_BOOT\s*:=.*$/BOARD_USES_RECOVERY_AS_BOOT := false/g' "$cfg"
+            
+            # Добавляем override в конец для страховки
             echo "override TARGET_NO_RECOVERY := false" >> "$cfg"
             echo "override BOARD_USES_RECOVERY_AS_BOOT := false" >> "$cfg"
           done
