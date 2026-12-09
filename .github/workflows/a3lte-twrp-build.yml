@@ -98,15 +98,18 @@ jobs:
             echo "ОШИБКА: конфиг ядра не найден"; exit 1
           fi
 
-          echo "--- БЛОКИРОВКА A/B RECOVERY И ВКЛЮЧЕНИЕ ОТДЕЛЬНОГО RECOVERY ---"
-          # Патчим все BoardConfig файлы устройства и общего дерева
-          for cfg in "$DEVICE/BoardConfig.mk" "$COMMON/BoardConfigCommon.mk"; do
-            if [ -f "$cfg" ]; then
-              # Убираем любые A/B настройки recovery
-              sed -i 's/.*BOARD_USES_RECOVERY_AS_BOOT.*/BOARD_USES_RECOVERY_AS_BOOT := false/g' "$cfg"
-              sed -i 's/.*TARGET_NO_RECOVERY.*/TARGET_NO_RECOVERY := false/g' "$cfg"
-            fi
-          done
+          echo "--- УДАЛЕНИЕ БЛОКИРУЮЩЕГО БЛОКА ИЗ BoardConfig.mk ---"
+          # Удаляем строку с override TARGET_NO_RECOVERY := true
+          perl -pi -e 's/^override TARGET_NO_RECOVERY := true\n?//' "$DEVICE/BoardConfig.mk"
+          
+          # Удаляем весь блок ifeq ... $(error ...) ... endif
+          perl -0777 -pi -e 's/ifeq \(\$\(PRODUCT_BUILD_RECOVERY_IMAGE\),true\).*?\nendif\n?//s' "$DEVICE/BoardConfig.mk"
+
+          # Добавляем принудительный false в конец файла
+          echo "TARGET_NO_RECOVERY := false" >> "$DEVICE/BoardConfig.mk"
+
+          echo "--- Проверка итоговых значений ---"
+          grep -n "TARGET_NO_RECOVERY\|must not build" "$DEVICE/BoardConfig.mk" || true
 
           if [ -d "$VENDOR/a3-common" ]; then VENDOR="$VENDOR/a3-common"; fi
           if [ ! -f "$VENDOR/a3-common-vendor.mk" ]; then echo "ОШИБКА: $VENDOR/a3-common-vendor.mk не найден"; exit 1; fi
