@@ -113,6 +113,15 @@ jobs:
           perl -0777 -pi -e 's/ifeq \(\$\(PRODUCT_BUILD_RECOVERY_IMAGE\),true\).*?\nendif\n?//s' "$DEVICE/BoardConfig.mk"
           echo "TARGET_NO_RECOVERY := false" >> "$DEVICE/BoardConfig.mk"
 
+          echo "--- ИСПРАВЛЕНИЕ ПУТЕЙ В BoardConfig.mk (УДАЛЕНИЕ ЭКРАНИРОВАННЫХ КАВЫЧЕК) ---"
+          # Заменяем экранированные кавычки в путях на нормальные
+          sed -i 's|TARGET_RECOVERY_LCD_BACKLIGHT_PATH := \\"/|TARGET_RECOVERY_LCD_BACKLIGHT_PATH := /|g' "$DEVICE/BoardConfig.mk"
+          sed -i 's|TW_BRIGHTNESS_PATH := \\"/|TW_BRIGHTNESS_PATH := /|g' "$DEVICE/BoardConfig.mk"
+          sed -i 's|TW_CUSTOM_CPU_TEMP_PATH := \\"/|TW_CUSTOM_CPU_TEMP_PATH := /|g' "$DEVICE/BoardConfig.mk"
+          # Убираем закрывающие кавычки в конце строк
+          sed -i 's|brightness\\"|brightness|g' "$DEVICE/BoardConfig.mk"
+          sed -i 's|temp\\"|temp|g' "$DEVICE/BoardConfig.mk"
+
           echo "--- ПАТЧ SOONG ESCAPE CONFIG ---"
           if [ -f "vendor/twrp/config/BoardConfigSoong.mk" ]; then
             sed -i 's|$$(subst ",\\",$$($1))|$($1)|g' vendor/twrp/config/BoardConfigSoong.mk || true
