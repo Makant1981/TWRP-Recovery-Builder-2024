@@ -90,12 +90,21 @@ jobs:
           KERNEL="kernel/samsung/msm8916"
           VENDOR="vendor/samsung/a3-common"
 
-          echo "--- ЯДЕРНАЯ ЗАЧИСТКА ВСЕХ MK-ФАЙЛОВ ОТ КАВЫЧЕК ---"
-          # Проходим по всем mk-файлам в папках samsung и удаляем кавычки и обратные слэши
-          find device/samsung -type f -name "*.mk" -exec sed -i 's/"//g' {} \;
-          find device/samsung -type f -name "*.mk" -exec sed -i 's/\\//g' {} \;
+          echo "Проверка ключевых файлов..."
+          for f in "$DEVICE/BoardConfig.mk" "$DEVICE/device.mk" "$COMMON/BoardConfigCommon.mk" "$KERNEL/Makefile"; do
+            if [ ! -f "$f" ]; then echo "ОШИБКА: отсутствует $f"; exit 1; fi
+          done
 
-          echo "--- СНЯТИЕ БЛОКИРОВКИ RECOVERY ---"
+          echo "--- ПОЛНАЯ ПЕРЕЗАПИСЬ AndroidProducts.mk (ИСПРАВЛЕНИЕ MISSING SEPARATOR) ---"
+          # Создаем файл с нуля, используя одинарные строки без переносов
+          echo 'PRODUCT_MAKEFILES := $(LOCAL_DIR)/twrp_a3lte.mk' > "$DEVICE/AndroidProducts.mk"
+          echo 'COMMON_LUNCH_CHOICES := twrp_a3lte-eng' >> "$DEVICE/AndroidProducts.mk"
+
+          echo "--- ТОЧЕЧНАЯ ОЧИСТКА ПУТЕЙ В BoardConfig.mk (ИСПРАВЛЕНИЕ SOONG) ---"
+          # Вырезаем только строки с проблемными путями
+          grep -v -E '^\s*(TARGET_RECOVERY_LCD_BACKLIGHT_PATH|TW_BRIGHTNESS_PATH|TW_CUSTOM_CPU_TEMP_PATH|TW_NO_SCREEN_BLANK)\s*:=' "$DEVICE/BoardConfig.mk" > "$DEVICE/BoardConfig.mk.tmp" && mv "$DEVICE/BoardConfig.mk.tmp" "$DEVICE/BoardConfig.mk"
+          
+          # Снимаем блокировку recovery
           perl -pi -e 's/^override TARGET_NO_RECOVERY := true\n?//' "$DEVICE/BoardConfig.mk"
           perl -0777 -pi -e 's/ifeq \(\$\(PRODUCT_BUILD_RECOVERY_IMAGE\),true\).*?\nendif\n?//s' "$DEVICE/BoardConfig.mk"
           echo "TARGET_NO_RECOVERY := false" >> "$DEVICE/BoardConfig.mk"
@@ -130,11 +139,6 @@ jobs:
           TW_THEME := portrait_hdpi
           TW_INCLUDE_CRYPTO := true
           MK
-
-          if ! grep -q 'twrp_a3lte.mk' "$DEVICE/AndroidProducts.mk"; then
-            echo "PRODUCT_MAKEFILES += \$(LOCAL_DIR)/twrp_a3lte.mk" >> "$DEVICE/AndroidProducts.mk"
-            echo "COMMON_LUNCH_CHOICES += twrp_a3lte-eng" >> "$DEVICE/AndroidProducts.mk"
-          fi
 
       - name: Проверить конфигурацию lunch (без компиляции)
         working-directory: twrp-src
