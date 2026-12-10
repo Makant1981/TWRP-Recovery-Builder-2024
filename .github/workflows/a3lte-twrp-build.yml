@@ -29,7 +29,6 @@ jobs:
           sudo chmod 600 /swapfile
           sudo mkswap /swapfile
           sudo swapon /swapfile
-          echo "Swap успешно увеличен до 16 ГБ."
 
       - name: Установить зависимости
         run: |
@@ -39,7 +38,6 @@ jobs:
             liblz4-tool libncurses5-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync \
             schedtool squashfs-tools xsltproc zip zlib1g-dev python3 libncurses-dev libtinfo5 \
             libelf-dev
-          git lfs install
 
       - name: Установить Java 11
         uses: actions/setup-java@v5
@@ -54,7 +52,7 @@ jobs:
           chmod +x "$HOME/bin/repo"
           echo "$HOME/bin" >> "$GITHUB_PATH"
 
-      - name: Инициализировать TWRP 11.0  <--- ВЕТКА ИЗМЕНЕНА
+      - name: Инициализировать TWRP 11.0
         run: |
           mkdir -p "$GITHUB_WORKSPACE/twrp-src"
           cd "$GITHUB_WORKSPACE/twrp-src"
@@ -97,7 +95,11 @@ jobs:
             if [ ! -f "$f" ]; then echo "ОШИБКА: отсутствует $f"; exit 1; fi
           done
 
-          # Снимаем блокировку сборки recovery
+          echo "--- УДАЛЕНИЕ ВСЕХ ПРОБЛЕМНЫХ ПУТЕЙ ИЗ BoardConfig.mk ---"
+          # Полностью вырезаем строки с путями, которые ломают Soong
+          grep -v -E '^\s*(TARGET_RECOVERY_LCD_BACKLIGHT_PATH|TW_BRIGHTNESS_PATH|TW_CUSTOM_CPU_TEMP_PATH|TW_NO_SCREEN_BLANK)\s*:=' "$DEVICE/BoardConfig.mk" > "$DEVICE/BoardConfig.mk.tmp" && mv "$DEVICE/BoardConfig.mk.tmp" "$DEVICE/BoardConfig.mk"
+          
+          # Убираем блок с ошибкой recovery
           perl -pi -e 's/^override TARGET_NO_RECOVERY := true\n?//' "$DEVICE/BoardConfig.mk"
           perl -0777 -pi -e 's/ifeq \(\$\(PRODUCT_BUILD_RECOVERY_IMAGE\),true\).*?\nendif\n?//s' "$DEVICE/BoardConfig.mk"
           echo "TARGET_NO_RECOVERY := false" >> "$DEVICE/BoardConfig.mk"
@@ -155,6 +157,9 @@ jobs:
           export ALLOW_MISSING_DEPENDENCIES=true WITH_TWRP=true RECOVERY_VARIANT=twrp LC_ALL=C TOP="$PWD"
           source build/envsetup.sh
           lunch twrp_a3lte-eng
+
+          echo "--- ПОЛНАЯ ОЧИСТКА КЭША SOONG ПЕРЕД СБОРКОЙ ---"
+          rm -rf out/soong out/target/product/a3lte 2>/dev/null || true
 
           mka -j1 recoveryimage
 
