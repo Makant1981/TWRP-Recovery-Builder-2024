@@ -108,8 +108,8 @@ jobs:
             echo "ОШИБКА: конфиг ядра не найден"; exit 1
           fi
 
-          echo "--- ТОТАЛЬНАЯ ОЧИСТКА BoardConfig.mk ОТ ПУТЕЙ И КАВЫЧЕК ---"
-          # Вырезаем все строки с путями, которые ломают парсер JSON
+          echo "--- ТОТАЛЬНАЯ ОЧИСТКА BoardConfig.mk ОТ ПУТЕЙ ---"
+          # Вырезаем все строки с путями, которые ломают парсер JSON Soong
           grep -v -E '^\s*(TARGET_RECOVERY_LCD_BACKLIGHT_PATH|TW_BRIGHTNESS_PATH|TW_CUSTOM_CPU_TEMP_PATH|TW_NO_SCREEN_BLANK|TW_EXCLUDE_DEFAULT_USB_INIT)\s*:=' "$DEVICE/BoardConfig.mk" > "$DEVICE/BoardConfig.mk.tmp" && mv "$DEVICE/BoardConfig.mk.tmp" "$DEVICE/BoardConfig.mk"
           
           # Убираем блок с ошибкой recovery
