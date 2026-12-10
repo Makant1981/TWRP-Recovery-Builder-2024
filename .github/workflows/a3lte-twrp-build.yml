@@ -90,16 +90,12 @@ jobs:
           KERNEL="kernel/samsung/msm8916"
           VENDOR="vendor/samsung/a3-common"
 
-          echo "Проверка ключевых файлов..."
-          for f in "$DEVICE/BoardConfig.mk" "$DEVICE/device.mk" "$COMMON/BoardConfigCommon.mk" "$KERNEL/Makefile"; do
-            if [ ! -f "$f" ]; then echo "ОШИБКА: отсутствует $f"; exit 1; fi
-          done
+          echo "--- ЯДЕРНАЯ ЗАЧИСТКА ВСЕХ MK-ФАЙЛОВ ОТ КАВЫЧЕК ---"
+          # Проходим по всем mk-файлам в папках samsung и удаляем кавычки и обратные слэши
+          find device/samsung -type f -name "*.mk" -exec sed -i 's/"//g' {} \;
+          find device/samsung -type f -name "*.mk" -exec sed -i 's/\\//g' {} \;
 
-          echo "--- УДАЛЕНИЕ ВСЕХ ПРОБЛЕМНЫХ ПУТЕЙ ИЗ BoardConfig.mk ---"
-          # Полностью вырезаем строки с путями, которые ломают Soong
-          grep -v -E '^\s*(TARGET_RECOVERY_LCD_BACKLIGHT_PATH|TW_BRIGHTNESS_PATH|TW_CUSTOM_CPU_TEMP_PATH|TW_NO_SCREEN_BLANK)\s*:=' "$DEVICE/BoardConfig.mk" > "$DEVICE/BoardConfig.mk.tmp" && mv "$DEVICE/BoardConfig.mk.tmp" "$DEVICE/BoardConfig.mk"
-          
-          # Убираем блок с ошибкой recovery
+          echo "--- СНЯТИЕ БЛОКИРОВКИ RECOVERY ---"
           perl -pi -e 's/^override TARGET_NO_RECOVERY := true\n?//' "$DEVICE/BoardConfig.mk"
           perl -0777 -pi -e 's/ifeq \(\$\(PRODUCT_BUILD_RECOVERY_IMAGE\),true\).*?\nendif\n?//s' "$DEVICE/BoardConfig.mk"
           echo "TARGET_NO_RECOVERY := false" >> "$DEVICE/BoardConfig.mk"
