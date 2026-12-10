@@ -1,4 +1,4 @@
-name: Build TWRP 12.1 for Samsung Galaxy A3 (a3lte)
+name: Build TWRP 11.0 for Samsung Galaxy A3 (a3lte)
 
 on:
   workflow_dispatch:
@@ -11,9 +11,6 @@ on:
 
 permissions:
   contents: read
-
-env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
 
 jobs:
   build:
@@ -57,13 +54,13 @@ jobs:
           chmod +x "$HOME/bin/repo"
           echo "$HOME/bin" >> "$GITHUB_PATH"
 
-      - name: Инициализировать TWRP 12.1
+      - name: Инициализировать TWRP 11.0  <--- ВЕТКА ИЗМЕНЕНА
         run: |
           mkdir -p "$GITHUB_WORKSPACE/twrp-src"
           cd "$GITHUB_WORKSPACE/twrp-src"
           git config --global user.name "GitHub Actions"
           git config --global user.email "actions@users.noreply.github.com"
-          repo init -u https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp.git -b twrp-12.1
+          repo init -u https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp.git -b twrp-11
 
       - name: Подключить деревья (local_manifest)
         working-directory: twrp-src
@@ -100,20 +97,7 @@ jobs:
             if [ ! -f "$f" ]; then echo "ОШИБКА: отсутствует $f"; exit 1; fi
           done
 
-          echo "--- ИСПРАВЛЕНИЕ СИНТАКСИСА В BoardConfigSoong.mk ---"
-          # Убираем двойное экранирование, которое ломает Soong
-          if [ -f "vendor/twrp/config/BoardConfigSoong.mk" ]; then
-            sed -i 's|$$(subst ",\\",$$($1))|$($1)|g' vendor/twrp/config/BoardConfigSoong.mk
-            echo "Синтаксис BoardConfigSoong.mk исправлен."
-          fi
-
-          echo "--- ИСПРАВЛЕНИЕ СИНТАКСИСА ПУТЕЙ В BoardConfig.mk ---"
-          perl -pi -e 's/\\"/"/g' "$DEVICE/BoardConfig.mk"
-          sed -i 's/TARGET_RECOVERY_LCD_BACKLIGHT_PATH := "\/sys\/class\/leds\/lcd-backlight\/brightness"/TARGET_RECOVERY_LCD_BACKLIGHT_PATH := \/sys\/class\/leds\/lcd-backlight\/brightness/g' "$DEVICE/BoardConfig.mk"
-          sed -i 's/TW_BRIGHTNESS_PATH := "\/sys\/class\/leds\/lcd-backlight\/brightness"/TW_BRIGHTNESS_PATH := \/sys\/class\/leds\/lcd-backlight\/brightness/g' "$DEVICE/BoardConfig.mk"
-          sed -i 's/TW_CUSTOM_CPU_TEMP_PATH := "\/sys\/class\/thermal\/thermal_zone1\/temp"/TW_CUSTOM_CPU_TEMP_PATH := \/sys\/class\/thermal\/thermal_zone1\/temp/g' "$DEVICE/BoardConfig.mk"
-
-          echo "--- СНЯТИЕ БЛОКИРОВКИ RECOVERY ---"
+          # Снимаем блокировку сборки recovery
           perl -pi -e 's/^override TARGET_NO_RECOVERY := true\n?//' "$DEVICE/BoardConfig.mk"
           perl -0777 -pi -e 's/ifeq \(\$\(PRODUCT_BUILD_RECOVERY_IMAGE\),true\).*?\nendif\n?//s' "$DEVICE/BoardConfig.mk"
           echo "TARGET_NO_RECOVERY := false" >> "$DEVICE/BoardConfig.mk"
@@ -171,9 +155,6 @@ jobs:
           export ALLOW_MISSING_DEPENDENCIES=true WITH_TWRP=true RECOVERY_VARIANT=twrp LC_ALL=C TOP="$PWD"
           source build/envsetup.sh
           lunch twrp_a3lte-eng
-
-          echo "--- ПОЛНАЯ ОЧИСТКА КЭША SOONG ПЕРЕД СБОРКОЙ ---"
-          rm -rf out/soong out/target/product/a3lte 2>/dev/null || true
 
           mka -j1 recoveryimage
 
