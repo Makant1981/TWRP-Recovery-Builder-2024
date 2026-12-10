@@ -100,14 +100,20 @@ jobs:
             if [ ! -f "$f" ]; then echo "ОШИБКА: отсутствует $f"; exit 1; fi
           done
 
+          echo "--- ИСПРАВЛЕНИЕ СИНТАКСИСА В BoardConfigSoong.mk ---"
+          # Убираем двойное экранирование, которое ломает Soong
+          if [ -f "vendor/twrp/config/BoardConfigSoong.mk" ]; then
+            sed -i 's|$$(subst ",\\",$$($1))|$($1)|g' vendor/twrp/config/BoardConfigSoong.mk
+            echo "Синтаксис BoardConfigSoong.mk исправлен."
+          fi
+
           echo "--- ИСПРАВЛЕНИЕ СИНТАКСИСА ПУТЕЙ В BoardConfig.mk ---"
-          # Удаляем обратные слэши перед кавычками и сами кавычки в путях
           perl -pi -e 's/\\"/"/g' "$DEVICE/BoardConfig.mk"
           sed -i 's/TARGET_RECOVERY_LCD_BACKLIGHT_PATH := "\/sys\/class\/leds\/lcd-backlight\/brightness"/TARGET_RECOVERY_LCD_BACKLIGHT_PATH := \/sys\/class\/leds\/lcd-backlight\/brightness/g' "$DEVICE/BoardConfig.mk"
           sed -i 's/TW_BRIGHTNESS_PATH := "\/sys\/class\/leds\/lcd-backlight\/brightness"/TW_BRIGHTNESS_PATH := \/sys\/class\/leds\/lcd-backlight\/brightness/g' "$DEVICE/BoardConfig.mk"
           sed -i 's/TW_CUSTOM_CPU_TEMP_PATH := "\/sys\/class\/thermal\/thermal_zone1\/temp"/TW_CUSTOM_CPU_TEMP_PATH := \/sys\/class\/thermal\/thermal_zone1\/temp/g' "$DEVICE/BoardConfig.mk"
 
-          # Снимаем блокировку сборки recovery
+          echo "--- СНЯТИЕ БЛОКИРОВКИ RECOVERY ---"
           perl -pi -e 's/^override TARGET_NO_RECOVERY := true\n?//' "$DEVICE/BoardConfig.mk"
           perl -0777 -pi -e 's/ifeq \(\$\(PRODUCT_BUILD_RECOVERY_IMAGE\),true\).*?\nendif\n?//s' "$DEVICE/BoardConfig.mk"
           echo "TARGET_NO_RECOVERY := false" >> "$DEVICE/BoardConfig.mk"
