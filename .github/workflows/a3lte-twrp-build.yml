@@ -86,7 +86,7 @@ jobs:
         run: |
           timeout 45m repo sync -c --force-sync --no-clone-bundle -j2 || (echo "Повторная попытка..." && sleep 10 && timeout 45m repo sync -c --force-sync --no-clone-bundle -j2)
 
-      - name: Проверить деревья и подготовить конфигурацию
+      - name: Подготовка конфигурации устройства
         working-directory: twrp-src
         run: |
           set -euo pipefail
@@ -100,33 +100,26 @@ jobs:
             if [ ! -f "$f" ]; then echo "ОШИБКА: отсутствует $f"; exit 1; fi
           done
 
-          if [ -f "$KERNEL/arch/arm/configs/msm8916_sec_a3_eur_defconfig" ]; then
-            echo "Найден msm8916_sec_a3_eur_defconfig"
-          elif [ -f "$KERNEL/arch/arm/configs/msm8916_sec_defconfig" ]; then
-            echo "Найден msm8916_sec_defconfig"
-          else
-            echo "ОШИБКА: конфиг ядра не найден"; exit 1
-          fi
+          echo "--- ИСПРАВЛЕНИЕ СИНТАКСИСА ПУТЕЙ В BoardConfig.mk ---"
+          # Удаляем обратные слэши перед кавычками и сами кавычки в путях
+          perl -pi -e 's/\\"/"/g' "$DEVICE/BoardConfig.mk"
+          sed -i 's/TARGET_RECOVERY_LCD_BACKLIGHT_PATH := "\/sys\/class\/leds\/lcd-backlight\/brightness"/TARGET_RECOVERY_LCD_BACKLIGHT_PATH := \/sys\/class\/leds\/lcd-backlight\/brightness/g' "$DEVICE/BoardConfig.mk"
+          sed -i 's/TW_BRIGHTNESS_PATH := "\/sys\/class\/leds\/lcd-backlight\/brightness"/TW_BRIGHTNESS_PATH := \/sys\/class\/leds\/lcd-backlight\/brightness/g' "$DEVICE/BoardConfig.mk"
+          sed -i 's/TW_CUSTOM_CPU_TEMP_PATH := "\/sys\/class\/thermal\/thermal_zone1\/temp"/TW_CUSTOM_CPU_TEMP_PATH := \/sys\/class\/thermal\/thermal_zone1\/temp/g' "$DEVICE/BoardConfig.mk"
 
-          echo "--- ТОТАЛЬНАЯ ОЧИСТКА BoardConfig.mk ОТ ПУТЕЙ ---"
-          # Вырезаем все строки с путями, которые ломают парсер JSON Soong
-          grep -v -E '^\s*(TARGET_RECOVERY_LCD_BACKLIGHT_PATH|TW_BRIGHTNESS_PATH|TW_CUSTOM_CPU_TEMP_PATH|TW_NO_SCREEN_BLANK|TW_EXCLUDE_DEFAULT_USB_INIT)\s*:=' "$DEVICE/BoardConfig.mk" > "$DEVICE/BoardConfig.mk.tmp" && mv "$DEVICE/BoardConfig.mk.tmp" "$DEVICE/BoardConfig.mk"
-          
-          # Убираем блок с ошибкой recovery
+          # Снимаем блокировку сборки recovery
           perl -pi -e 's/^override TARGET_NO_RECOVERY := true\n?//' "$DEVICE/BoardConfig.mk"
           perl -0777 -pi -e 's/ifeq \(\$\(PRODUCT_BUILD_RECOVERY_IMAGE\),true\).*?\nendif\n?//s' "$DEVICE/BoardConfig.mk"
           echo "TARGET_NO_RECOVERY := false" >> "$DEVICE/BoardConfig.mk"
 
-          echo "--- ВЫВОД ОЧИЩЕННОГО BoardConfig.mk (ДЛЯ ПРОВЕРКИ) ---"
-          cat "$DEVICE/BoardConfig.mk"
-
-          echo "--- СОЗДАНИЕ ОТСУТСТВУЮЩЕГО BoardConfigVendor.mk ---"
+          echo "--- СОЗДАНИЕ НЕДОСТАЮЩИХ VENDOR-ФАЙЛОВ ---"
           if [ -d "$VENDOR/a3-common" ]; then VENDOR="$VENDOR/a3-common"; fi
           if [ ! -f "$VENDOR/a3-common-vendor.mk" ]; then echo "ОШИБКА: $VENDOR/a3-common-vendor.mk не найден"; exit 1; fi
           mkdir -p vendor/samsung/a3lte
           cp -f "$VENDOR/a3-common-vendor.mk" vendor/samsung/a3lte/a3lte-vendor.mk
           touch vendor/samsung/a3lte/BoardConfigVendor.mk
 
+          echo "--- КОПИРОВАНИЕ RECOVERY BLOBS ---"
           while IFS= read -r line || [ -n "$line" ]; do
             line="${line%%#*}"; line="$(printf '%s' "$line" | xargs)"; [ -z "$line" ] && continue
             src="${line%%:*}"; dst="${line#*:}"; [ "$src" = "$dst" ] && dst="$src"
@@ -134,6 +127,7 @@ jobs:
             if [ -f "$src_path" ]; then mkdir -p "$(dirname "$dst_path")"; cp -f "$src_path" "$dst_path"; fi
           done < "$DEVICE/proprietary-files-twrp.txt"
 
+          echo "--- СОЗДАНИЕ ПРОДУКТА TWRP ---"
           cat > "$DEVICE/twrp_a3lte.mk" <<'MK'
           $(call inherit-product, $(SRC_TARGET_DIR)/product/aosp_base.mk)
           $(call inherit-product, vendor/twrp/config/common.mk)
