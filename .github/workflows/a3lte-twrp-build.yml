@@ -108,14 +108,17 @@ jobs:
             echo "ОШИБКА: конфиг ядра не найден"; exit 1
           fi
 
-          echo "--- РАДИКАЛЬНАЯ ОЧИСТКА ПУТЕЙ В BoardConfig.mk ---"
-          # Удаляем строки с путями, которые ломают Soong
-          perl -ni -e 'print unless /^\s*(TARGET_RECOVERY_LCD_BACKLIGHT_PATH|TW_BRIGHTNESS_PATH|TW_CUSTOM_CPU_TEMP_PATH|TW_NO_SCREEN_BLANK)\s*:=/' "$DEVICE/BoardConfig.mk"
+          echo "--- ТОТАЛЬНАЯ ОЧИСТКА BoardConfig.mk ОТ ПУТЕЙ И КАВЫЧЕК ---"
+          # Вырезаем все строки с путями, которые ломают парсер JSON
+          grep -v -E '^\s*(TARGET_RECOVERY_LCD_BACKLIGHT_PATH|TW_BRIGHTNESS_PATH|TW_CUSTOM_CPU_TEMP_PATH|TW_NO_SCREEN_BLANK|TW_EXCLUDE_DEFAULT_USB_INIT)\s*:=' "$DEVICE/BoardConfig.mk" > "$DEVICE/BoardConfig.mk.tmp" && mv "$DEVICE/BoardConfig.mk.tmp" "$DEVICE/BoardConfig.mk"
           
-          # Удаляем блок с ошибкой recovery
+          # Убираем блок с ошибкой recovery
           perl -pi -e 's/^override TARGET_NO_RECOVERY := true\n?//' "$DEVICE/BoardConfig.mk"
           perl -0777 -pi -e 's/ifeq \(\$\(PRODUCT_BUILD_RECOVERY_IMAGE\),true\).*?\nendif\n?//s' "$DEVICE/BoardConfig.mk"
           echo "TARGET_NO_RECOVERY := false" >> "$DEVICE/BoardConfig.mk"
+
+          echo "--- ВЫВОД ОЧИЩЕННОГО BoardConfig.mk (ДЛЯ ПРОВЕРКИ) ---"
+          cat "$DEVICE/BoardConfig.mk"
 
           echo "--- СОЗДАНИЕ ОТСУТСТВУЮЩЕГО BoardConfigVendor.mk ---"
           if [ -d "$VENDOR/a3-common" ]; then VENDOR="$VENDOR/a3-common"; fi
@@ -123,13 +126,12 @@ jobs:
           mkdir -p vendor/samsung/a3lte
           cp -f "$VENDOR/a3-common-vendor.mk" vendor/samsung/a3lte/a3lte-vendor.mk
           touch vendor/samsung/a3lte/BoardConfigVendor.mk
-          echo "Создан пустой BoardConfigVendor.mk"
 
           while IFS= read -r line || [ -n "$line" ]; do
             line="${line%%#*}"; line="$(printf '%s' "$line" | xargs)"; [ -z "$line" ] && continue
             src="${line%%:*}"; dst="${line#*:}"; [ "$src" = "$dst" ] && dst="$src"
             src_path="$VENDOR/proprietary/${src#vendor/}"; dst_path="$DEVICE/twrp/$dst"
-            if [ -f "$src_path" ]; then mkdir -p "$(dirname "$dst_path")"; cp -f "$src_path" "$dst_path"; else echo "Пропуск: $src_path"; fi
+            if [ -f "$src_path" ]; then mkdir -p "$(dirname "$dst_path")"; cp -f "$src_path" "$dst_path"; fi
           done < "$DEVICE/proprietary-files-twrp.txt"
 
           cat > "$DEVICE/twrp_a3lte.mk" <<'MK'
@@ -170,8 +172,8 @@ jobs:
           source build/envsetup.sh
           lunch twrp_a3lte-eng
 
-          echo "--- ОЧИСТКА КЭША SOONG ПЕРЕД СБОРКОЙ ---"
-          rm -rf out/soong/soong.variables out/soong/.bootstrap out/target/product/a3lte 2>/dev/null || true
+          echo "--- ПОЛНАЯ ОЧИСТКА КЭША SOONG ПЕРЕД СБОРКОЙ ---"
+          rm -rf out/soong out/target/product/a3lte 2>/dev/null || true
 
           mka -j1 recoveryimage
 
