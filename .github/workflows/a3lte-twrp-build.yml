@@ -95,19 +95,18 @@ jobs:
             if [ ! -f "$f" ]; then echo "ОШИБКА: отсутствует $f"; exit 1; fi
           done
 
-          echo "--- ПОЛНАЯ ПЕРЕЗАПИСЬ AndroidProducts.mk (ИСПРАВЛЕНИЕ MISSING SEPARATOR) ---"
-          # Создаем файл с нуля, используя одинарные строки без переносов
-          echo 'PRODUCT_MAKEFILES := $(LOCAL_DIR)/twrp_a3lte.mk' > "$DEVICE/AndroidProducts.mk"
-          echo 'COMMON_LUNCH_CHOICES := twrp_a3lte-eng' >> "$DEVICE/AndroidProducts.mk"
+          echo "--- УДАЛЕНИЕ КАВЫЧЕК И СЛЭШЕЙ ИЗ ВСЕХ MK-ФАЙЛОВ ---"
+          find device/samsung -type f -name "*.mk" -exec sed -i 's/"//g' {} \;
+          find device/samsung -type f -name "*.mk" -exec sed -i 's/\\//g' {} \;
 
-          echo "--- ТОЧЕЧНАЯ ОЧИСТКА ПУТЕЙ В BoardConfig.mk (ИСПРАВЛЕНИЕ SOONG) ---"
-          # Вырезаем только строки с проблемными путями
-          grep -v -E '^\s*(TARGET_RECOVERY_LCD_BACKLIGHT_PATH|TW_BRIGHTNESS_PATH|TW_CUSTOM_CPU_TEMP_PATH|TW_NO_SCREEN_BLANK)\s*:=' "$DEVICE/BoardConfig.mk" > "$DEVICE/BoardConfig.mk.tmp" && mv "$DEVICE/BoardConfig.mk.tmp" "$DEVICE/BoardConfig.mk"
-          
-          # Снимаем блокировку recovery
+          echo "--- СНЯТИЕ БЛОКИРОВКИ RECOVERY ---"
           perl -pi -e 's/^override TARGET_NO_RECOVERY := true\n?//' "$DEVICE/BoardConfig.mk"
           perl -0777 -pi -e 's/ifeq \(\$\(PRODUCT_BUILD_RECOVERY_IMAGE\),true\).*?\nendif\n?//s' "$DEVICE/BoardConfig.mk"
           echo "TARGET_NO_RECOVERY := false" >> "$DEVICE/BoardConfig.mk"
+
+          echo "--- ПЕРЕЗАПИСЬ AndroidProducts.mk ---"
+          echo 'PRODUCT_MAKEFILES := $(LOCAL_DIR)/twrp_a3lte.mk' > "$DEVICE/AndroidProducts.mk"
+          echo 'COMMON_LUNCH_CHOICES := twrp_a3lte-eng' >> "$DEVICE/AndroidProducts.mk"
 
           echo "--- СОЗДАНИЕ НЕДОСТАЮЩИХ VENDOR-ФАЙЛОВ ---"
           if [ -d "$VENDOR/a3-common" ]; then VENDOR="$VENDOR/a3-common"; fi
